@@ -689,5 +689,5 @@ class Contact {
       };
 
   @ignore
-  String get fullName => "${roepnaam ?? voorletters} $achternaam";
+  String get fullName => "${roepnaam ?? voorletters} ${tussenvoegsel != null ? '$tussenvoegsel ' : ''}$achternaam";
 }
