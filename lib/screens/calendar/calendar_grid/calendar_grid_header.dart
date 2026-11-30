@@ -183,27 +183,27 @@ class CalendarGridLineLoader extends StatelessWidget {
 
     return ValueListenableBuilder<bool>(
       valueListenable: isFetchingNotifier,
-      builder: (context, isFetching, _) => ClipRect(
+      builder: (context, isFetching, _) => AnimatedSwitcher(
+        duration: Durations.medium1,
+        switchInCurve: Curves.easeInOut,
+        switchOutCurve: Curves.easeInOut,
+        transitionBuilder: (child, animation) => SizeTransition(
+          sizeFactor: animation,
+          alignment: Alignment.topCenter,
+          child: FadeTransition(
+            opacity: animation,
+            child: child,
+          ),
+        ),
         child: isFetching
-            ? AnimatedAlign(
-                alignment: Alignment.topCenter,
-                heightFactor: isFetching ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 350),
-                curve: isFetching
-                    ? Easing.emphasizedDecelerate
-                    : Easing.emphasizedAccelerate,
-                child: SizedBox(
-                  height: 3.0,
-                  child: LinearProgressIndicator(
-                    minHeight: 3.0,
-                    backgroundColor: Colors.transparent,
-                    valueColor: AlwaysStoppedAnimation(
-                      theme.colorScheme.primary,
-                    ),
-                  ),
+            ? LinearProgressIndicator(
+                minHeight: 3.0,
+                backgroundColor: Colors.transparent,
+                valueColor: AlwaysStoppedAnimation(
+                  theme.colorScheme.primary,
                 ),
               )
-            : SizedBox(),
+            : const SizedBox.shrink(),
       ),
     );
   }
