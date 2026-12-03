@@ -123,16 +123,10 @@ class NavigatorComplicationService : SuspendingComplicationDataSourceService() {
             val map = ObjectInputStream(bais).use { it.readObject() } as? Map<String, List<ScheduleEvent>>
             val now = Date()
             val allEvents = map?.values?.flatten()
-                ?.filter { !it.isAllDay && !(it.isCompleted && it.infoType == 1) }
+                ?.filter {!it.isAllDay}
                 ?.sortedBy { it.startTime } ?: emptyList()
 
-            // 1. Return currently active event (excluding completed homework events)
-            val current = allEvents.firstOrNull { 
-                it.startTime.time <= now.time && it.endTime.time > now.time
-            }
-            if (current != null) return current
-
-            // 2. Return next upcoming event that is not completed
+            // Return next upcoming event that is not completed
             allEvents.firstOrNull { it.startTime.after(now) }
         } catch (e: Exception) {
             Log.e("NavigatorComplication", "Error loading schedule for complication", e)
