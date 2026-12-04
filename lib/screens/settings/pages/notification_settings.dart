@@ -132,7 +132,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.alarm_on_outlined),
-          title: const Text("Herinnering voor les na tussenur/pauze"),
+          title: const Text("Herinnering voor les na tussenuur/pauze"),
           subtitle: const Text(
               "Ontvang 5 minuten voor het begin van een les een melding als je daarvoor vrij bent"),
           value: appSettings.preLessonReminderWhenFree,
