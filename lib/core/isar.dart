@@ -27,11 +27,17 @@ Future<void> initIsar([disableInspector = false]) async {
   // We do not want to initiate isar multiple times, so we will only initiate it
   // when the storage DIR is set to null.
   if (storageDir == null) {
-    try {
-      storageDir = await getApplicationSupportDirectory();
-    } on Exception catch (_) {
-      // Linux!
-      storageDir = Directory.current;
+    if (AppPlatform.isAndroidTv) {
+      final path = await AppPlatform.androidTvChannel.invokeMethod<String>('dataDirectory');
+      if (path == null) throw StateError('Geen lokale Android TV-opslag beschikbaar.');
+      storageDir = Directory(path);
+    } else {
+      try {
+        storageDir = await getApplicationSupportDirectory();
+      } on Exception catch (_) {
+        // Linux!
+        storageDir = Directory.current;
+      }
     }
 
     if (kDebugMode) {

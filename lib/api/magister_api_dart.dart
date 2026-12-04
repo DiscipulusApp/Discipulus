@@ -9,6 +9,7 @@ import 'package:discipulus/main.dart';
 import 'package:discipulus/models/account.dart';
 import 'package:discipulus/screens/introduction/login.dart';
 import 'package:discipulus/utils/account_manager.dart';
+import 'package:discipulus/utils/app_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:native_dio_adapter/native_dio_adapter.dart';
@@ -45,8 +46,11 @@ class Magister {
   Future<void> refreshTokenSet() async {
     TokenSet? newTokenSet;
     try {
-      newTokenSet = await (await tokenSet()).refresh();
+      final session = await tokenSet();
+      newTokenSet = await session.refresh();
+      newTokenSet.refreshToken ??= session.refreshToken;
     } catch (e) {
+      if (AppPlatform.isAndroidTv) rethrow;
       if (e is DioException) {
         if (e.response?.data["error"] == "invalid_grant") {
           // Oh god, something has gone terribly wrong
@@ -69,7 +73,7 @@ class Magister {
       }
       await onTokenRefresh?.call(newTokenSet);
     } else {
-      print("Failed to refresh token");
+      if (kDebugMode) debugPrint("Failed to refresh token");
     }
   }
 
@@ -81,6 +85,7 @@ class Magister {
       ..options = BaseOptions(
         baseUrl: "${apiEndpoint.toString()}/",
         connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: AppPlatform.isAndroidTv ? const Duration(seconds: 20) : null,
         persistentConnection: true,
         headers: {
           "content-type": "application/json",
@@ -94,19 +99,29 @@ class Magister {
       ..interceptors.addAll([
         QueuedInterceptorsWrapper(
           onRequest: (options, handler) async {
-            // Check if the request token has expired
-            TokenSet tokenSet = await this.tokenSet();
-            if (DateTime.now().compareTo(tokenSet.expiredDate!) >= 0) {
-              // Token has expired, refreshing it
-              await refreshTokenSet();
-              tokenSet = await this.tokenSet();
-            }
+            try {
+              TokenSet tokenSet = await this.tokenSet();
+              final expiry = tokenSet.expiredDate;
+              final now = DateTime.now();
+              final renewAt = AppPlatform.isAndroidTv
+                  ? now.add(const Duration(seconds: 30)) : now;
+              if (expiry != null && !renewAt.isBefore(expiry)) {
+                await refreshTokenSet();
+                tokenSet = await this.tokenSet();
+              }
 
-            options.headers["Authorization"] = "Bearer ${tokenSet.accessToken}";
-            handler.next(options);
+              options.headers["Authorization"] = "Bearer ${tokenSet.accessToken}";
+              handler.next(options);
+            } catch (error, stackTrace) {
+              handler.reject(DioException(
+                requestOptions: options,
+                error: error,
+                stackTrace: stackTrace,
+              ));
+            }
           },
           onError: (error, handler) async {
-            if (error.response?.data == "SecurityToken Expired") {
+            if (!AppPlatform.isAndroidTv && error.response?.data == "SecurityToken Expired") {
               // The refresh has expired before expected
               await refreshTokenSet();
               TokenSet tokenSet = await this.tokenSet();
@@ -117,6 +132,7 @@ class Magister {
                     (r) => handler.resolve(r),
                     onError: (e) => handler.reject(e),
                   );
+              return;
             }
 
             errors.add(FlutterErrorDetails(

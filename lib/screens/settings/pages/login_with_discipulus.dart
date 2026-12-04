@@ -1,12 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:discipulus/core/tv_pairing.dart';
 import 'package:discipulus/main.dart';
 import 'package:discipulus/models/account.dart';
 import 'package:discipulus/models/settings.dart';
 import 'package:discipulus/screens/introduction/login.dart';
 import 'package:discipulus/screens/settings/pages/gateway_settings.dart';
 import 'package:discipulus/screens/settings/pages/proxy_status.dart';
+import 'package:discipulus/screens/settings/pages/tv_setup.dart';
 import 'package:discipulus/utils/account_manager.dart';
 import 'package:discipulus/utils/extensions.dart';
 import 'package:discipulus/utils/proxy.dart';
@@ -367,6 +369,7 @@ class LoginWithDiscipulusPage extends StatefulWidget {
 
 class _LoginWithDiscipulusPageState extends State<LoginWithDiscipulusPage> {
   final MobileScannerController controller = MobileScannerController();
+  bool _handlingScan = false;
 
   @override
   void dispose() {
@@ -375,12 +378,23 @@ class _LoginWithDiscipulusPageState extends State<LoginWithDiscipulusPage> {
   }
 
   Future<void> _onDetect(BarcodeCapture result) async {
-    await controller.stop();
+    final raw = result.barcodes.firstOrNull?.rawValue;
+    if (_handlingScan || raw == null) return;
+    _handlingScan = true;
     try {
-      final AuthQrResult qrResult =
-          AuthQrResult.fromRawJson(result.barcodes.first.rawValue ?? "");
-
+      await controller.stop();
       if (!mounted) return;
+      final uri = Uri.tryParse(raw);
+      if (uri != null && TvPairingLink.matches(uri)) {
+        final link = TvPairingLink.fromUri(uri);
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => TvSetupScreen(link: link),
+        ));
+        if (mounted) await controller.start();
+        return;
+      }
+
+      final qrResult = AuthQrResult.fromRawJson(raw);
 
       await loginToAlternativeService(
         context,
@@ -388,15 +402,17 @@ class _LoginWithDiscipulusPageState extends State<LoginWithDiscipulusPage> {
         payload: qrResult,
         redirect: false,
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Ongeldige QR code: ${e.toString()}"),
+          const SnackBar(
+            content: Text("Ongeldige QR-code"),
           ),
         );
+        await controller.start();
       }
-      await controller.start();
+    } finally {
+      _handlingScan = false;
     }
   }
 
