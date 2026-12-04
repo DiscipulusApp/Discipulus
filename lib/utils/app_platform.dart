@@ -1,5 +1,7 @@
 import 'dart:io' as io;
 
+import 'package:flutter/services.dart';
+
 /// A drop-in replacement for [io.Platform] that supports mocking/overriding
 /// the current platform during tests, screenshot generation, and runtime.
 class AppPlatform {
@@ -9,6 +11,15 @@ class AppPlatform {
   static bool? _isWindows;
   static bool? _isLinux;
   static bool? _isFuchsia;
+  static bool _isAndroidTv = false;
+
+  static const androidTvChannel = MethodChannel('discipulus/android_tv');
+
+  static Future<void> initialize() async {
+    if (io.Platform.isAndroid) {
+      _isAndroidTv = await androidTvChannel.invokeMethod<bool>('isTv') ?? false;
+    }
+  }
 
   /// Sets mock platform values. Any parameter left null will be treated as false
   /// if other platform flags are set, or will fall back to [io.Platform] if all are null.
@@ -40,6 +51,7 @@ class AppPlatform {
 
   static bool get isIOS => _isIOS ?? io.Platform.isIOS;
   static bool get isAndroid => _isAndroid ?? io.Platform.isAndroid;
+  static bool get isAndroidTv => _isAndroidTv;
   static bool get isMacOS => _isMacOS ?? io.Platform.isMacOS;
   static bool get isWindows => _isWindows ?? io.Platform.isWindows;
   static bool get isLinux => _isLinux ?? io.Platform.isLinux;

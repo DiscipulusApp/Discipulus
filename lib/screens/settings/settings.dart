@@ -135,7 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (AppPlatform.isAndroid || AppPlatform.isIOS || AppPlatform.isMacOS)
         SettingsPage(
           name: "Login met Discipulus",
-          desc: "Log in op alternatieve applicaties",
+          desc: "Scan een QR-code om je tv of een andere app te koppelen",
           icon: const Icon(Icons.login_rounded),
           page: const LoginWithDiscipulusPage(),
         ),
