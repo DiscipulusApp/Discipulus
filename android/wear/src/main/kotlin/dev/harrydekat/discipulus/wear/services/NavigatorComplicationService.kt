@@ -123,7 +123,7 @@ class NavigatorComplicationService : SuspendingComplicationDataSourceService() {
             val map = ObjectInputStream(bais).use { it.readObject() } as? Map<String, List<ScheduleEvent>>
             val now = Date()
             val allEvents = map?.values?.flatten()
-                ?.filter {!it.isAllDay && it.isCancelled}
+                ?.filter {!it.isAllDay && it.isCanceled}
                 ?.sortedBy { it.startTime } ?: emptyList()
 
             // Return next upcoming event that is not completed

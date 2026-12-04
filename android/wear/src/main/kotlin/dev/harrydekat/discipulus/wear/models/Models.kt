@@ -168,7 +168,7 @@ data class ScheduleEvent(
     val isCompleted: Boolean = false,
     val customCalendarProperties: CustomCalendarProperties? = null
 ) : Serializable {
-    val isCancelled: Boolean
+    val isCanceled: Boolean
         get() = status in 4..5
 
     val isAllDay: Boolean
