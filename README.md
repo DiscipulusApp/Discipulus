@@ -163,3 +163,6 @@ Discipulus is geïnspireerd door en met dank aan de geweldige projecten [Gemairo
 ## Contact
 
 Heb je vragen of suggesties? Je kunt me altijd bereiken via Discord (HarryDeKat#4914) of per e-mail: [discipulus@harrydekat.dev](mailto:discipulus@harrydekat.dev). Er werd gevraagd naar een Discord server, dus je kan eventueel nog [hier in](https://discord.gg/3VA54yr4Vv), maar voor contact met meer 'oldtimers' [zou ik in de Gemairo/Argo server kijken](https://discord.gg/uZ7whYj)
+
+## Iets met hoeveelheid tijd / "Wanneer X in Discipulus?"
+[![Harry's drukte](https://hoedrukis.harrydekat.dev/badge.svg?style=card)](https://hoedrukis.harrydekat.dev)
