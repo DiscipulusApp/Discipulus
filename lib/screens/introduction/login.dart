@@ -9,7 +9,6 @@ import 'package:discipulus/main.dart';
 import 'package:discipulus/screens/introduction/loader_screen.dart';
 import 'package:discipulus/screens/introduction/post_login.dart';
 import 'package:discipulus/screens/introduction/vertical_intro.dart';
-import 'package:discipulus/utils/account_manager.dart';
 import 'package:discipulus/utils/extensions.dart';
 import 'package:discipulus/utils/login_logger.dart';
 import 'package:discipulus/widgets/animations/text.dart';
@@ -44,8 +43,9 @@ Future<TokenSet?> showMagisterLoginDialog(
     ..setNavigationDelegate(
       NavigationDelegate(
         onNavigationRequest: (NavigationRequest request) {
-          if (request.url.contains("#code")) {
-            redirectUrl.value = Uri.parse(request.url);
+          final uri = Uri.parse(request.url);
+          if (Authentication.isRedirect(uri)) {
+            redirectUrl.value = uri;
             return NavigationDecision.prevent;
           }
           return NavigationDecision.navigate;
@@ -69,11 +69,7 @@ Future<TokenSet?> showMagisterLoginDialog(
     // Ensure we are listening for deep links in case external browser or OS protocol handler forwards m6loapp://
     await browserLinkSub?.cancel();
     browserLinkSub = appLinks.uriLinkStream.listen((uri) {
-      LoginLogger.instance.info("Deep link stream ontvangen: $uri",
-          category: "AUTH");
-      if (uri.scheme == "m6loapp" ||
-          uri.toString().contains("#code") ||
-          uri.toString().contains("?code")) {
+      if (Authentication.isRedirect(uri)) {
         redirectUrl.value = uri;
       }
     });
@@ -137,12 +133,8 @@ Future<TokenSet?> showMagisterLoginDialog(
 
         webview
           ..setOnUrlRequestCallback((requestUrl) {
-            LoginLogger.instance.info("Webview URL opgevraagd: $requestUrl",
-                category: "AUTH");
             final uri = Uri.parse(requestUrl);
-            if (uri.scheme == "m6loapp" ||
-                requestUrl.contains("#code") ||
-                requestUrl.contains("?code")) {
+            if (Authentication.isRedirect(uri)) {
               redirectUrl.value = uri;
               try {
                 webview.close();
@@ -186,7 +178,7 @@ Future<TokenSet?> showMagisterLoginDialog(
     loginWithBrowser();
   }
 
-  Future<void> returnWithTokenSet(Uri redirectURL) async {
+  Future<void> returnWithTokenSet(BuildContext dialogContext, Uri redirectURL) async {
     if (hasReturned) return;
     hasReturned = true;
     try {
@@ -194,13 +186,23 @@ Future<TokenSet?> showMagisterLoginDialog(
       _activeLoginWebview = null;
     } catch (_) {}
     await browserLinkSub?.cancel();
-    TokenSet? tokenSet = await auth.returnURLToTokenSet(redirectURL);
-    if (context.mounted) {
-      Navigator.of(context).pop(tokenSet);
+    try {
+      final tokenSet = await auth.returnURLToTokenSet(redirectURL);
+      if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) {
+        Navigator.of(dialogContext).pop(tokenSet);
+      }
+    } on Exception {
+      if (dialogContext.mounted && ModalRoute.of(dialogContext)?.isCurrent == true) {
+        final messenger = ScaffoldMessenger.maybeOf(dialogContext);
+        Navigator.of(dialogContext).pop();
+        messenger?.showSnackBar(const SnackBar(
+          content: Text('Inloggen bij Magister is niet gelukt. Probeer het opnieuw.'),
+        ));
+      }
     }
   }
 
-  return await showDialog<TokenSet?>(
+  final result = await showDialog<TokenSet?>(
     context: context,
     useSafeArea: false,
     builder: (BuildContext context) {
@@ -231,7 +233,7 @@ Future<TokenSet?> showMagisterLoginDialog(
               builder: (context, value, child) {
                 if (value != null) {
                   // Redirect value has been set!
-                  returnWithTokenSet(value);
+                  returnWithTokenSet(context, value);
                   return const Center(child: CircleLoaderLoopWidget());
                 }
                 // Waiting for redirectUrl
@@ -265,6 +267,8 @@ Future<TokenSet?> showMagisterLoginDialog(
       );
     },
   );
+  await browserLinkSub?.cancel();
+  return result;
 }
 
 class CreateAccountScreen extends StatefulWidget {

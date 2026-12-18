@@ -124,6 +124,12 @@ flutter build <platform>
 
 Voor meer details over het bouwen voor jouw platform, kun je het beste de [officiële Flutter-gids](https://flutter.dev/docs/get-started/install) checken.
 
+### Android TV en Google TV
+
+Het tv-dashboard toont je volgende les en de agenda van vandaag. Met de pijltjes, OK en Terug open je je dag- of weekrooster, absenties, huiswerk, toetsen, opdrachten, cijfers per vak en schooljaar, Postvak IN en studiewijzers.
+
+Kies **Koppel je telefoon → Via authserver** op tv. Scan de QR-code op je telefoon via **Instellingen → Login met Discipulus**, rond de Magister-aanmelding af en bevestig op tv. De tv gebruikt dezelfde Magister Auth Gateway als Discipulus-3DS. Houd de QR-code privé, want de code geeft toegang tot de bijbehorende sessie. Wie de tv en telefoon op hetzelfde lokale IPv4-netwerk gebruikt, kan met een telefoonbuild die lokale tv-koppeling ondersteunt ook **Koppel via lokaal netwerk** kiezen.
+
 ### Arch Linux (of distro met AUR)
 
 Discipulus is beschikbaar op de AUR (onderhouden door @ElectricSteve), en kan dus gebruikt worden op alle distro's die daar support voor hebben. Er zijn er 3, `discipulus`, `discipulus-git`, en `discipulus-bin`.

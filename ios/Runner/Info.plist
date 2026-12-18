@@ -87,6 +87,8 @@
 	<string>No</string>
 	<key>NSCameraUsageDescription</key>
 	<string>This app needs camera access to scan QR codes</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Discipulus gebruikt je lokale netwerk om je telefoon veilig te koppelen aan je tv.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To upload photos, please allow permission to access your photo library.</string>
 	<key>NSSupportsLiveActivities</key>

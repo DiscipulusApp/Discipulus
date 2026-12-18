@@ -497,6 +497,7 @@ class MessagesFolder {
     bool? heeftGelezen,
     bool? heeftBijlage,
     bool returnAll = true,
+    bool includeAnnouncements = true,
   }) async {
     assert(query != null && query.length >= 2 || query == null);
 
@@ -512,9 +513,11 @@ class MessagesFolder {
       _cancelToken = CancelToken();
     }
 
+    final fetchAnnouncements =
+        includeAnnouncements && id == 1 && query == null && skip == 0;
     List<Response> responses = await Future.wait([
       // From annoucements
-      if (id == 1 && query == null && skip == 0)
+      if (fetchAnnouncements)
         Future(() async {
           Response? res;
           try {
@@ -554,7 +557,7 @@ class MessagesFolder {
       if (responses.last.data["items"] != null)
         ...responses.last.data["items"]
             ?.map((x) => Bericht.fromMap(x)..map.value = this),
-      if (id == 1 && query == null && skip == 0)
+      if (fetchAnnouncements)
         ...responses.first.data.map((x) =>
             Bericht.fromMapAnnouncement(x, profile.value!)?..map.value = this)
     ].nonNulls);

@@ -54,6 +54,8 @@ import 'package:dnd_manager/dnd_manager.dart';
 // Misc
 import 'package:discipulus/screens/grades/grade_extensions.dart';
 import 'package:discipulus/screens/introduction/expressive_intro.dart';
+import 'package:discipulus/screens/tv/tv.dart';
+import 'package:discipulus/screens/tv/widgets/scaffold.dart';
 import 'package:discipulus/utils/account_manager.dart';
 import 'package:discipulus/utils/account_migration.dart';
 import 'package:discipulus/screens/calendar/ext_calendar.dart';
@@ -100,6 +102,7 @@ void main(List<String> args) async {
 
   appLinks = AppLinks();
   rootIsolateToken = RootIsolateToken.instance!;
+  await AppPlatform.initialize();
 
   //Expand app behind navigation bar
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -110,11 +113,30 @@ void main(List<String> args) async {
   );
 
   await initIsar();
-  await AIService.checkAndEnableLocalAi();
 
   initializeTimeZones();
-  initializeDateFormatting("nl-NL");
+  await initializeDateFormatting("nl-NL");
 
+  if (!AppPlatform.isAndroidTv) await _initializePlatformServices();
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    errors.add(details);
+  };
+
+  PlatformDispatcher.instance.onError = (error, stack) {
+    errors.add(FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+    ));
+    return false;
+  };
+
+  runApp(const MainApp());
+}
+
+Future<void> _initializePlatformServices() async {
+  await AIService.checkAndEnableLocalAi();
   if (Platform.isIOS || Platform.isAndroid || Platform.isMacOS) {
     // Init background refresh for iOS and Android.
     if (!Platform.isMacOS) await BackgroundRefresh.init();
@@ -143,22 +165,6 @@ void main(List<String> args) async {
   if (Platform.isMacOS || Platform.isLinux || Platform.isWindows) {
     LocalIpcServer().init();
   }
-
-
-  FlutterError.onError = (details) {
-    FlutterError.presentError(details);
-    errors.add(details);
-  };
-
-  PlatformDispatcher.instance.onError = (error, stack) {
-    errors.add(FlutterErrorDetails(
-      exception: error,
-      stack: stack,
-    ));
-    return false;
-  };
-
-  runApp(const MainApp());
 }
 
 class MainApp extends StatefulWidget {
@@ -174,7 +180,7 @@ class MainApp extends StatefulWidget {
 
 class MainAppState extends State<MainApp> with WidgetsBindingObserver {
   // unilink subscription
-  late final StreamSubscription _linkSub;
+  StreamSubscription<Uri>? _linkSub;
 
   Future<void> updateTheme() async {
     accentColor = await DynamicColorPlugin.getAccentColor();
@@ -188,6 +194,7 @@ class MainAppState extends State<MainApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     updateTheme();
+    if (AppPlatform.isAndroidTv) return;
     _linkSub = appLinks.uriLinkStream.listen(Intents.uniLinkListener);
     appLinks.getInitialLink().then((uri) {
       if (uri != null) Intents.uniLinkListener(uri);
@@ -205,7 +212,7 @@ class MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (!AppPlatform.isAndroidTv && state == AppLifecycleState.resumed) {
       LiveActivityService().update();
     }
   }
@@ -213,7 +220,7 @@ class MainAppState extends State<MainApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _linkSub.cancel();
+    _linkSub?.cancel();
     super.dispose();
   }
 
@@ -337,6 +344,9 @@ class MainAppState extends State<MainApp> with WidgetsBindingObserver {
                   ? ThemeMode.dark
                   : ThemeMode.light,
           builder: (context, child) {
+            if (AppPlatform.isAndroidTv) {
+              return TvScaffold.withRemoteFocus(context, child!);
+            }
             WidgetsBinding.instance.addPostFrameCallback((_) {
               DesktopHeaderBar.updateHeaderBarTheme(Theme.of(context));
             });
@@ -356,6 +366,7 @@ class MainAppState extends State<MainApp> with WidgetsBindingObserver {
             );
           },
           home: (() {
+            if (AppPlatform.isAndroidTv) return const TvScreen();
             if (appSettings.activeProfileUuid == null &&
                 isar.profiles.countSync() == 0) {
               // No profile was found, so we will show the introduction screen

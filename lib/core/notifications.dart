@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:discipulus/api/models/calendar.dart';
 import 'package:discipulus/api/models/grades.dart';
 import 'package:discipulus/core/routes.dart';
+import 'package:discipulus/core/tv_pairing.dart';
 import 'package:discipulus/main.dart';
 import 'package:discipulus/models/account.dart';
 import 'package:discipulus/screens/calendar/absences.dart';
@@ -14,6 +15,7 @@ import 'package:discipulus/screens/grades/grade_detail.dart';
 import 'package:discipulus/screens/grades/grades.dart';
 import 'package:discipulus/screens/messages/message_compose.dart';
 import 'package:discipulus/screens/settings/pages/login_with_discipulus.dart';
+import 'package:discipulus/screens/settings/pages/tv_setup.dart';
 import 'package:discipulus/utils/account_manager.dart';
 import 'package:discipulus/utils/extensions.dart';
 import 'package:discipulus/widgets/global/layout.dart';
@@ -356,6 +358,24 @@ class Intents {
     }
     _lastHandledUri = uriString;
     _lastHandledUriTime = now;
+
+    if (AppPlatform.isMobile && TvPairingLink.matches(uri)) {
+      try {
+        final link = TvPairingLink.fromUri(uri);
+        void openTvSetup() => navKey.currentState?.push<void>(MaterialPageRoute(
+          builder: (_) => TvSetupScreen(link: link),
+        ));
+
+        if (navKey.currentState == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => openTvSetup());
+        } else {
+          openTvSetup();
+        }
+      } on FormatException {
+        return;
+      }
+      return;
+    }
 
     final bool isDiscipulusLogin =
         uri.hasScheme && uri.scheme == "discipulus" && uri.host == "login";

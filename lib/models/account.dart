@@ -15,9 +15,11 @@ import 'package:discipulus/api/models/permissions.dart';
 import 'package:discipulus/api/models/schoolyears.dart';
 import 'package:discipulus/api/models/studiewijzers.dart';
 import 'package:discipulus/api/models/subjects.dart';
+import 'package:discipulus/core/tv_session.dart';
 import 'package:discipulus/main.dart';
 import 'package:discipulus/models/settings.dart';
 import 'package:discipulus/utils/account_manager.dart';
+import 'package:discipulus/utils/app_platform.dart';
 import 'package:discipulus/utils/isar_cleaner.dart';
 import 'package:discipulus/utils/login_logger.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +34,7 @@ class DiscipulusAccount {
   /// This is the id returned from the Magister API
   int id;
 
-  /// TokenSet for this account, when null the account will be offline only.
+  /// Android TV stores its online session in the Android Keystore instead.
   TokenSet? tokenSet;
   String endPoint;
 
@@ -47,8 +49,20 @@ class DiscipulusAccount {
   String? magisterUuid;
 
   @ignore
+  bool get usesTvSession =>
+      AppPlatform.isAndroidTv && Uri.tryParse(endPoint)?.scheme == 'https';
+
+  @ignore
   Magister get api {
-    if (tokenSet == null) {
+    if (usesTvSession) {
+      return Magister(
+        uuid: uuid,
+        apiEndpoint: Uri.parse(endPoint),
+        tokenSet: () async => await TvSession.read(uuid) ??
+            (throw const TvSessionMissing()),
+        onTokenRefresh: (session) => TvSession.store(uuid, session),
+      )..showSnackbars = false;
+    } else if (tokenSet == null) {
       // Account is an offline account.
       return DummyMagister();
     } else {
@@ -111,7 +125,7 @@ class DiscipulusAccount {
     return false;
   }
 
-  Future<void> fill() async {
+  Future<void> fill({bool sync = true}) async {
     // Construct account
     ApiAccount apiAccount = await api.account;
     magisterUuid = apiAccount.uuid;
@@ -158,6 +172,11 @@ class DiscipulusAccount {
       )..account.value = this);
     }
 
+    // Isar links collect additions until the account itself has been attached.
+    if (!sync && !profiles.isChanged) {
+      throw StateError('Er zijn geen zichtbare Magister-profielen.');
+    }
+
     DiscipulusAccount? found =
         await isar.discipulusAccounts.filter().uuidEqualTo(uuid).findFirst();
 
@@ -181,6 +200,8 @@ class DiscipulusAccount {
       if (found == null) isar.discipulusAccounts.putSync(this);
       isar.profiles.putAllSync(profiles.toList());
     });
+
+    if (!sync) return;
 
     // Set Magister values as local values for caching
     LoginLogger.instance.step("Ophalen van schooljaren, afspraken en berichten");
@@ -260,11 +281,16 @@ class TokenSet {
     return TokenSet.fromJSON((await Dio(
       BaseOptions(
         contentType: Headers.formUrlEncodedContentType,
+        connectTimeout: const Duration(seconds: 20),
+        receiveTimeout: const Duration(seconds: 20),
       ),
     ).post(
       "https://accounts.magister.net/connect/token",
-      data:
-          "refresh_token=${tokenSet?.refreshToken ?? refreshToken}&client_id=M6LOAPP&grant_type=refresh_token",
+      data: {
+        'refresh_token': tokenSet?.refreshToken ?? refreshToken,
+        'client_id': 'M6LOAPP',
+        'grant_type': 'refresh_token',
+      },
     ))
         .data!);
   }

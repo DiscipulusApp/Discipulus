@@ -199,6 +199,12 @@ class DummyInterceptors extends InterceptorsWrapper {
           "Links": []
         }
       };
+      final partId = int.tryParse(options.uri.pathSegments.last);
+      if (options.uri.pathSegments.contains('onderdelen')) {
+        final parts = data["Onderdelen"]["Items"] as List;
+        data = parts.where((part) => part["Id"] == partId).firstOrNull ??
+            {"Bronnen": [], "Omschrijving": ""};
+      }
     }
 
     handler.resolve(Response(requestOptions: options, data: data));

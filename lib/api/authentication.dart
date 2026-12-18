@@ -8,7 +8,12 @@ import 'package:discipulus/models/account.dart';
 import 'package:discipulus/utils/login_logger.dart';
 
 class Authentication {
+  static const _timeout = Duration(seconds: 20);
   final String _codeVerifier = _generateRandomString();
+  final Set<String> _states = {};
+
+  static bool isRedirect(Uri uri) =>
+      uri.scheme == 'm6loapp' && uri.host == 'oauth2redirect' && uri.path == '/';
 
   /// Generate a login URL.
   /// This will redirect to "m6loapp://", so using it in a browser environment is impossible.
@@ -37,6 +42,7 @@ class Authentication {
 
     String nonce = generateRandomBase64(32);
     String state = _generateRandomString();
+    _states.add(state);
     String codeChallenge = base64Url
         .encode(castle.SHA256Digest()
             .process(Uint8List.fromList(_codeVerifier.codeUnits)))
@@ -52,23 +58,30 @@ class Authentication {
   /// Turn the Magister return URL into a [TokenSet]
   Future<TokenSet> returnURLToTokenSet(Uri uri) async {
     LoginLogger.instance.step("Redirect URL ontvangen van Magister");
-    String? code =
-        Uri.parse(uri.toString().replaceAll("#", "?")).queryParameters["code"];
-
-    if (code == null || code.isEmpty) {
-      LoginLogger.instance.error("Geen autorisatiecode gevonden in redirect URL: $uri");
-      throw Exception("Geen autorisatiecode ontvangen van Magister login redirect.");
+    final params = uri.hasFragment ? Uri.splitQueryString(uri.fragment) : uri.queryParameters;
+    final code = params['code'];
+    if (!isRedirect(uri) || !_states.remove(params['state']) || code == null || code.isEmpty) {
+      LoginLogger.instance.error("Ongeldige Magister-inlogreactie ontvangen");
+      throw const FormatException("Ongeldige Magister-inlogreactie.");
     }
+    _states.clear();
 
     LoginLogger.instance.step("Inwisselen van autorisatiecode voor tokens");
     try {
-      Response<Map> res = await (Dio()..httpClientAdapter = NativeAdapter()).post(
+      final dio = Dio(BaseOptions(connectTimeout: _timeout, receiveTimeout: _timeout))
+        ..httpClientAdapter = NativeAdapter();
+      Response<Map> res = await dio.post(
         "https://accounts.magister.net/connect/token",
         options: Options(
           contentType: "application/x-www-form-urlencoded",
         ),
-        data:
-            "code=$code&redirect_uri=m6loapp://oauth2redirect/&client_id=M6LOAPP&grant_type=authorization_code&code_verifier=$_codeVerifier",
+        data: {
+          'code': code,
+          'redirect_uri': 'm6loapp://oauth2redirect/',
+          'client_id': 'M6LOAPP',
+          'grant_type': 'authorization_code',
+          'code_verifier': _codeVerifier,
+        },
       );
       LoginLogger.instance.http("POST", "https://accounts.magister.net/connect/token",
           statusCode: res.statusCode);
@@ -92,7 +105,7 @@ class Authentication {
   static Future<Uri> apiEndpoint(TokenSet tokenSet) async {
     LoginLogger.instance.step("Opvragen van Magister API basis-URL via host-meta.json");
     try {
-      Response res = await Dio().get(
+      Response res = await Dio(BaseOptions(connectTimeout: _timeout, receiveTimeout: _timeout)).get(
         "https://magister.net/.well-known/host-meta.json?rel=magister-api",
         options: Options(
           headers: {"Authorization": "Bearer ${tokenSet.accessToken}"},

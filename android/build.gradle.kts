@@ -45,6 +45,15 @@ subprojects {
             androidExtension.apply {
                 compileSdkVersion(36)
                 buildToolsVersion("36.0.0")
+                // The app already bundles these libraries with 16 KB alignment.
+                val bundledLibrary = when (project.name) {
+                    "isar_flutter_libs" -> "libisar.so"
+                    "irondash_engine_context" -> "libirondash_engine_context_native.so"
+                    else -> null
+                }
+                bundledLibrary?.let { library ->
+                    packaging.jniLibs.excludes.add("**/$library")
+                }
                 if (namespace == null) {
                     namespace = project.group.toString()
                 }
